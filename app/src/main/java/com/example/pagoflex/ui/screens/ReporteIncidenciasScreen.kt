@@ -42,7 +42,9 @@ fun ReporteIncidenciasScreen(
     onVolver: () -> Unit
 ) {
     val incidencias by viewModel.incidencias.collectAsState()
-    val esGestor by viewModel.esGestor.collectAsState()
+    val esPersonal by viewModel.esPersonal.collectAsState()
+    val puedeReportar by viewModel.puedeReportar.collectAsState()
+    val puedeResolver by viewModel.puedeResolver.collectAsState()
     val state by viewModel.uiState.collectAsState()
     val vibrador = rememberVibrador()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -58,7 +60,7 @@ fun ReporteIncidenciasScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (esGestor) "Gestión de incidencias" else "Reporte de Incidencias",
+                        if (esPersonal) "Gestión de incidencias" else "Reporte de Incidencias",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
@@ -84,7 +86,7 @@ fun ReporteIncidenciasScreen(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (!esGestor) {
+            if (puedeReportar) {
                 Text(
                     text = "Generar constancia de error / reclamo",
                     fontWeight = FontWeight.Bold,
@@ -134,7 +136,7 @@ fun ReporteIncidenciasScreen(
             }
 
             Text(
-                text = if (esGestor) "Incidencias reportadas por clientes" else "Mis reportes",
+                text = if (esPersonal) "Incidencias reportadas por clientes" else "Mis reportes",
                 fontWeight = FontWeight.Bold,
                 color = TextoOscuro,
                 fontSize = 16.sp
@@ -143,7 +145,7 @@ fun ReporteIncidenciasScreen(
             if (incidencias.isEmpty()) {
                 EstadoVacio(
                     titulo = "Sin incidencias",
-                    mensaje = if (esGestor) "No hay incidencias reportadas por clientes." else "Aún no has reportado incidencias.",
+                    mensaje = if (esPersonal) "No hay incidencias reportadas por clientes." else "Aún no has reportado incidencias.",
                     icono = Icons.Filled.CheckCircle,
                     colorIcono = VerdeOscuro,
                     fondoIcono = VerdeSuave
@@ -153,7 +155,7 @@ fun ReporteIncidenciasScreen(
             incidencias.forEach { item ->
                 TarjetaIncidencia(
                     item = item,
-                    esGestor = esGestor,
+                    puedeResolver = puedeResolver,
                     onResolver = { viewModel.resolverIncidencia(item.incidencia) }
                 )
             }
@@ -164,7 +166,7 @@ fun ReporteIncidenciasScreen(
 @Composable
 private fun TarjetaIncidencia(
     item: IncidenciaConCliente,
-    esGestor: Boolean,
+    puedeResolver: Boolean,
     onResolver: () -> Unit
 ) {
     val incidencia = item.incidencia
@@ -197,7 +199,7 @@ private fun TarjetaIncidencia(
             Text("Fecha: ${formatearFechaHora(incidencia.fechaReporte)}", color = TextoGris, fontSize = 12.sp)
             Text("Constancia: ${incidencia.comprobante}", color = TextoGris, fontSize = 11.sp)
 
-            if (esGestor && incidencia.estado == EstadoIncidencia.EN_REVISION) {
+            if (puedeResolver && incidencia.estado == EstadoIncidencia.EN_REVISION) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = onResolver,

@@ -39,11 +39,13 @@ class CompromisosViewModelTest {
     private fun TestScope.crearViewModel() = CompromisosViewModel(repository).also { viewModel ->
         backgroundScope.launch { viewModel.compromisos.collect {} }
         backgroundScope.launch { viewModel.conteoPorEstado.collect {} }
-        backgroundScope.launch { viewModel.esGestor.collect {} }
+        backgroundScope.launch { viewModel.esPersonal.collect {} }
+        backgroundScope.launch { viewModel.puedeCrearCompromiso.collect {} }
+        backgroundScope.launch { viewModel.puedePagar.collect {} }
     }
 
     @Test
-    fun gestor_veCompromisosConNombreDelClienteYPuedeFiltrar() = runTest(regla.dispatcher) {
+    fun agente_veCompromisosConNombreDelClienteYPuedeFiltrar() = runTest(regla.dispatcher) {
         every { repository.compromisos } returns flowOf(
             listOf(
                 DatosPrueba.compromiso(id = 1, usuarioId = 1, estado = EstadoPago.PENDIENTE),
@@ -54,11 +56,13 @@ class CompromisosViewModelTest {
         every { repository.clientes } returns flowOf(
             listOf(DatosPrueba.usuario(id = 1, nombre = "Ana"), DatosPrueba.usuario(id = 2, nombre = "Luis"))
         )
-        usuarioActual.value = DatosPrueba.usuario(id = 9, rol = RolUsuario.GESTOR)
+        usuarioActual.value = DatosPrueba.usuario(id = 9, rol = RolUsuario.AGENTE)
 
         val viewModel = crearViewModel()
 
-        assertTrue(viewModel.esGestor.value)
+        assertTrue(viewModel.esPersonal.value)
+        assertTrue(viewModel.puedeCrearCompromiso.value)
+        assertFalse(viewModel.puedePagar.value)
         assertEquals(listOf("Ana", "Luis", null), viewModel.compromisos.value.map { it.nombreCliente })
         assertEquals(mapOf(EstadoPago.PENDIENTE to 2, EstadoPago.PAGADO to 1), viewModel.conteoPorEstado.value)
 
@@ -69,13 +73,35 @@ class CompromisosViewModelTest {
     }
 
     @Test
+    fun ejecutivo_veTodosLosCompromisosPeroNoCreaNiPaga() = runTest(regla.dispatcher) {
+        every { repository.compromisos } returns flowOf(
+            listOf(
+                DatosPrueba.compromiso(id = 1, usuarioId = 1, estado = EstadoPago.PENDIENTE),
+                DatosPrueba.compromiso(id = 2, usuarioId = 2, estado = EstadoPago.VENCIDO)
+            )
+        )
+        every { repository.clientes } returns flowOf(listOf(DatosPrueba.usuario(id = 1, nombre = "Ana")))
+        usuarioActual.value = DatosPrueba.usuario(id = 3, rol = RolUsuario.EJECUTIVO)
+
+        val viewModel = crearViewModel()
+
+        assertTrue(viewModel.esPersonal.value)
+        assertFalse(viewModel.puedeCrearCompromiso.value)
+        assertFalse(viewModel.puedePagar.value)
+        assertEquals(listOf(1, 2), viewModel.compromisos.value.map { it.compromiso.id })
+        assertEquals(listOf("Ana", null), viewModel.compromisos.value.map { it.nombreCliente })
+    }
+
+    @Test
     fun cliente_veSoloSusCompromisosYSinSesionNoVeNada() = runTest(regla.dispatcher) {
         every { repository.compromisosDeUsuario(1) } returns flowOf(listOf(DatosPrueba.compromiso(id = 5)))
         usuarioActual.value = DatosPrueba.usuario(id = 1)
 
         val viewModel = crearViewModel()
 
-        assertFalse(viewModel.esGestor.value)
+        assertFalse(viewModel.esPersonal.value)
+        assertFalse(viewModel.puedeCrearCompromiso.value)
+        assertTrue(viewModel.puedePagar.value)
         assertEquals(1, viewModel.compromisos.value.size)
         assertNull(viewModel.compromisos.value.first().nombreCliente)
 

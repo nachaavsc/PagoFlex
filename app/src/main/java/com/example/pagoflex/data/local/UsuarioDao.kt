@@ -23,6 +23,9 @@ interface UsuarioDao {
     @Query("SELECT * FROM usuarios WHERE rol = :rol ORDER BY nombre ASC")
     fun observarPorRol(rol: String): Flow<List<UsuarioEntity>>
 
+    @Query("SELECT * FROM usuarios ORDER BY rol ASC, nombre ASC")
+    fun observarTodos(): Flow<List<UsuarioEntity>>
+
     @Query("SELECT COUNT(*) FROM usuarios")
     suspend fun contar(): Int
 

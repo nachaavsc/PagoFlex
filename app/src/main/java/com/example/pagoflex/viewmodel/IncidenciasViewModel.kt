@@ -35,15 +35,28 @@ class IncidenciasViewModel(private val repository: PagoFlexRepository) : ViewMod
         viewModelScope.launch { repository.sincronizar() }
     }
 
-    val esGestor: StateFlow<Boolean> = repository.usuarioActual
-        .map { it?.rol == RolUsuario.GESTOR }
+    private val rol = repository.usuarioActual.map { it?.rol }
+
+    /** Agente y ejecutivo ven las incidencias de todos los clientes. */
+    val esPersonal: StateFlow<Boolean> = rol
+        .map { RolUsuario.esPersonal(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Solo el cliente reporta incidencias. */
+    val puedeReportar: StateFlow<Boolean> = rol
+        .map { it == RolUsuario.CLIENTE }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Solo el agente resuelve incidencias; el ejecutivo las revisa sin operar. */
+    val puedeResolver: StateFlow<Boolean> = rol
+        .map { it == RolUsuario.AGENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val incidencias: StateFlow<List<IncidenciaConCliente>> = repository.usuarioActual
         .flatMapLatest { usuario ->
             when {
                 usuario == null -> flowOf(emptyList())
-                usuario.rol == RolUsuario.GESTOR -> combine(repository.incidencias, repository.clientes) { incidencias, clientes ->
+                RolUsuario.esPersonal(usuario.rol) -> combine(repository.incidencias, repository.clientes) { incidencias, clientes ->
                     val nombres = clientes.associate { it.id to it.nombre }
                     incidencias.map { IncidenciaConCliente(it, nombres[it.usuarioId]) }
                 }
@@ -108,6 +121,10 @@ class IncidenciasViewModel(private val repository: PagoFlexRepository) : ViewMod
 
     fun resolverIncidencia(incidencia: IncidenciaEntity) {
         viewModelScope.launch {
+            if (repository.usuarioActual.value?.rol != RolUsuario.AGENTE) {
+                _eventos.send(EventoUI.Error("Solo un agente puede resolver incidencias"))
+                return@launch
+            }
             try {
                 repository.resolverIncidencia(incidencia.id)
                 _eventos.send(EventoUI.Exito("Incidencia ${incidencia.folio} marcada como resuelta"))

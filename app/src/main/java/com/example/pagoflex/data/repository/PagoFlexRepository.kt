@@ -53,6 +53,9 @@ class PagoFlexRepository(
 
     val clientes: Flow<List<UsuarioEntity>> = usuarioDao.observarPorRol(RolUsuario.CLIENTE)
 
+    /** Todos los usuarios con su rol, para la pantalla de supervisión del ejecutivo. */
+    fun usuarios(): Flow<List<UsuarioEntity>> = usuarioDao.observarTodos()
+
     fun compromisosDeUsuario(usuarioId: Int): Flow<List<CompromisoEntity>> =
         compromisoDao.observarPorUsuario(usuarioId)
 
@@ -74,7 +77,7 @@ class PagoFlexRepository(
             when {
                 respuesta.code() == 400 || respuesta.code() == 401 -> null
                 !respuesta.isSuccessful || credencial == null -> throw ServidorNoDisponibleException()
-                else -> guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId) }, claveHash)
+                else -> guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId, credencial.usuarioId) }, claveHash)
             }
         } catch (e: IOException) {
             usuarioDao.autenticar(correoNormalizado, claveHash)
@@ -91,9 +94,9 @@ class PagoFlexRepository(
     suspend fun sincronizar(): Boolean {
         val usuario = _usuarioActual.value ?: return false
         return try {
-            val esGestor = usuario.rol == RolUsuario.GESTOR
-            if (esGestor) llamar { api.listarUsuarios() }.forEach { guardarUsuarioRemoto(it) }
-            val compromisosRemotos = if (esGestor) {
+            val esPersonal = RolUsuario.esPersonal(usuario.rol)
+            if (esPersonal) llamar { api.listarUsuarios() }.forEach { guardarUsuarioRemoto(it) }
+            val compromisosRemotos = if (esPersonal) {
                 llamar { api.listarCompromisos() }
             } else {
                 llamar { api.listarCompromisosPorUsuario(usuario.id.toLong()) }
@@ -102,7 +105,7 @@ class PagoFlexRepository(
                 val compromiso = guardarCompromisoRemoto(remoto) ?: return@forEach
                 llamar { api.listarPagos(compromiso.id.toLong()) }.forEach { guardarPagoRemoto(it, compromiso) }
             }
-            val incidenciasRemotas = if (esGestor) {
+            val incidenciasRemotas = if (esPersonal) {
                 llamar { api.listarIncidencias() }
             } else {
                 llamar { api.listarIncidenciasPorUsuario(usuario.id.toLong()) }

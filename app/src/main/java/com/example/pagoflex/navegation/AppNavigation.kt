@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
+import com.example.pagoflex.model.Permisos
 import com.example.pagoflex.ui.screens.*
 import com.example.pagoflex.viewmodel.CambiarClaveViewModel
 import com.example.pagoflex.viewmodel.CompromisosViewModel
@@ -26,6 +27,7 @@ import com.example.pagoflex.viewmodel.NuevoCompromisoViewModel
 import com.example.pagoflex.viewmodel.PerfilViewModel
 import com.example.pagoflex.viewmodel.RecuperarClaveViewModel
 import com.example.pagoflex.viewmodel.RegistroViewModel
+import com.example.pagoflex.viewmodel.UsuariosViewModel
 
 @Composable
 fun AppNavigation(
@@ -38,8 +40,13 @@ fun AppNavigation(
     val rutaActual = entradaActual?.destination?.route
 
     LaunchedEffect(usuarioActual, rutaActual) {
-        if (usuarioActual == null && rutaActual != null && rutaActual !in rutasPublicas) {
+        if (rutaActual == null || rutaActual in rutasPublicas) return@LaunchedEffect
+        val usuario = usuarioActual
+        if (usuario == null) {
             navController.volverAlLogin()
+        } else if (!Permisos.puedeAcceder(usuario.rol, rutaActual)) {
+            // Ruta de otro rol: se vuelve al inicio en vez de mostrarla
+            navController.entrarAlInicio()
         }
     }
 
@@ -80,6 +87,7 @@ fun AppNavigation(
                 onNavegarHistorial = { navController.navigate("historial") },
                 onNavegarIncidencias = { navController.navigate("incidencias") },
                 onNavegarNuevoCompromiso = { navController.navigate("nuevoCompromiso") },
+                onNavegarUsuarios = { navController.navigate("usuarios") },
                 onPagar = { id -> navController.navigate("confirmarPago/$id") }
             )
         }
@@ -157,6 +165,13 @@ fun AppNavigation(
         composable("incidencias") {
             ReporteIncidenciasScreen(
                 viewModel = viewModel<IncidenciasViewModel>(factory = factory),
+                onVolver = { navController.popBackStack() }
+            )
+        }
+
+        composable("usuarios") {
+            UsuariosScreen(
+                viewModel = viewModel<UsuariosViewModel>(factory = factory),
                 onVolver = { navController.popBackStack() }
             )
         }

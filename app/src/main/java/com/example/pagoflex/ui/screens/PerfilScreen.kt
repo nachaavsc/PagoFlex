@@ -82,7 +82,7 @@ fun PerfilScreen(
             )
 
             Text(
-                text = if (usuario?.rol == RolUsuario.GESTOR) "Gestor de cobranza" else "Cliente",
+                text = RolUsuario.etiqueta(usuario?.rol),
                 color = AzulCorporativo,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,

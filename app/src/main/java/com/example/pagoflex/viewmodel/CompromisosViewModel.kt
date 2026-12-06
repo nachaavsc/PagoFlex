@@ -29,8 +29,21 @@ class CompromisosViewModel(private val repository: PagoFlexRepository) : ViewMod
         viewModelScope.launch { repository.sincronizar() }
     }
 
-    val esGestor: StateFlow<Boolean> = repository.usuarioActual
-        .map { it?.rol == RolUsuario.GESTOR }
+    private val rol = repository.usuarioActual.map { it?.rol }
+
+    /** Agente y ejecutivo ven los compromisos de todos los clientes. */
+    val esPersonal: StateFlow<Boolean> = rol
+        .map { RolUsuario.esPersonal(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Solo el agente asigna compromisos; el ejecutivo supervisa sin operar. */
+    val puedeCrearCompromiso: StateFlow<Boolean> = rol
+        .map { it == RolUsuario.AGENTE }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Solo el cliente paga sus cuotas. */
+    val puedePagar: StateFlow<Boolean> = rol
+        .map { it == RolUsuario.CLIENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _filtroEstado = MutableStateFlow<String?>(null)
@@ -40,7 +53,7 @@ class CompromisosViewModel(private val repository: PagoFlexRepository) : ViewMod
         .flatMapLatest { usuario ->
             when {
                 usuario == null -> flowOf(emptyList())
-                usuario.rol == RolUsuario.GESTOR -> combine(repository.compromisos, repository.clientes) { compromisos, clientes ->
+                RolUsuario.esPersonal(usuario.rol) -> combine(repository.compromisos, repository.clientes) { compromisos, clientes ->
                     val nombres = clientes.associate { it.id to it.nombre }
                     compromisos.map { CompromisoConCliente(it, nombres[it.usuarioId]) }
                 }

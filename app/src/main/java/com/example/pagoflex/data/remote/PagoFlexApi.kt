@@ -9,7 +9,11 @@ interface PagoFlexApi {
     suspend fun login(@Body body: Map<String, String>): Response<LoginResponse>
 
     @GET("api/usuarios/{id}")
-    suspend fun obtenerUsuario(@Path("id") id: Long): Response<UsuarioRemoto>
+    // Tras el login todavía no hay sesión guardada, así que el header se envía explícito
+    suspend fun obtenerUsuario(
+        @Path("id") id: Long,
+        @Header("X-Usuario-Id") solicitanteId: Long
+    ): Response<UsuarioRemoto>
 
     @POST("api/auth/registro")
     suspend fun registro(@Body body: Map<String, String>): Response<LoginResponse>

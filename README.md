@@ -103,9 +103,26 @@ com.example.pagoflex/
     | Rol | Correo | Contraseña |
     |---|---|---|
     | Cliente | `cliente@pagoflex.cl` | `Cliente#2026` |
-    | Gestor | `gestor@pagoflex.cl` | `Gestor#2026` |
+    | Agente | `agente@pagoflex.cl` | `Agente#2026` |
+    | Ejecutivo | `ejecutivo@pagoflex.cl` | `Ejecutivo#2026` |
 
-    Si la base `pagoflex_autenticacion` se creó con la versión anterior (clave `123456` sin cifrar), ms-autenticacion la actualiza sola al arrancar.
+    Si la base `pagoflex_autenticacion` se creó con una versión anterior, ms-autenticacion y ms-usuarios la actualizan solos al arrancar: la clave `123456` sin cifrar pasa a SHA-256 y el antiguo `gestor@pagoflex.cl` se convierte en `agente@pagoflex.cl`. Si además se registraron otros usuarios en esas bases, conviene borrar `pagoflex_usuarios` y `pagoflex_autenticacion` para que los ids precargados queden alineados (1 cliente, 2 agente, 3 ejecutivo).
+
+### Roles y permisos
+
+| Acción | Cliente | Agente | Ejecutivo |
+|---|---|---|---|
+| Ver sus propios compromisos e incidencias | ✓ | ✓ (de todos) | ✓ (de todos) |
+| Pagar cuotas e historial de pagos | ✓ | | |
+| Reportar incidencias | ✓ | | |
+| Asignar compromisos a clientes | | ✓ | |
+| Resolver incidencias | | ✓ | |
+| Panel ejecutivo (resumen de cartera, solo lectura) | | | ✓ |
+| Ver todos los usuarios y sus roles | | | ✓ |
+
+* **En la app:** cada rol tiene su propio inicio, y `model/Permisos.kt` bloquea las rutas de otros roles; si alguien intenta abrirlas, vuelve al inicio.
+* **En los microservicios:** la app envía el header `X-Usuario-Id` con el id del usuario conectado. Cada servicio busca el rol de ese usuario en ms-usuarios (nunca usa un rol enviado por la app) y responde `403 {"error":"Acceso denegado"}` si no tiene permiso. Al editar un perfil, el rol solo cambia si lo hace un ejecutivo.
+* **Limitación:** el header identifica al usuario, pero no lo autentica (el proyecto no usa tokens JWT). Un cliente que llame a la API directamente podría enviar otro id.
 
     Si el servidor no responde, la app lo indica con "No pudimos conectar con el servidor" en vez de "Correo o clave incorrectos". Sin red, la app usa la base local con las mismas credenciales.
 

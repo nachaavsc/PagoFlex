@@ -27,6 +27,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -163,7 +165,7 @@ class PagoFlexRepositoryTest {
 
     private suspend fun iniciarSesionComo(rol: String, id: Long = 1L): UsuarioEntity? {
         coEvery { api.login(any()) } returns Response.success(LoginResponse(1L, id, "ana@pagoflex.cl", rol))
-        coEvery { api.obtenerUsuario(id) } returns Response.success(
+        coEvery { api.obtenerUsuario(id, id) } returns Response.success(
             UsuarioRemoto(id = id, nombre = "Ana Pérez", correo = " Ana@PagoFlex.cl ", telefono = "+56912345678", rol = rol)
         )
         coEvery { api.listarCompromisosPorUsuario(any()) } returns Response.success(emptyList())
@@ -184,6 +186,8 @@ class PagoFlexRepositoryTest {
         assertTrue(repository.verificarClave("Clave#2024"))
         assertFalse(repository.verificarClave("otra"))
         coVerify { usuarioDao.guardar(usuario!!) }
+        // El perfil se pide con X-Usuario-Id del usuario que acaba de ingresar (si no, ms-usuarios responde 403)
+        coVerify { api.obtenerUsuario(1L, 1L) }
         coVerify { api.listarCompromisosPorUsuario(1L) }
         coVerify { compromisoDao.marcarVencidos(any()) }
 
@@ -197,7 +201,7 @@ class PagoFlexRepositoryTest {
         assertNull(repository.iniciarSesion("ana@pagoflex.cl", "mala"))
 
         coEvery { api.login(any()) } returns Response.success(LoginResponse(1L, 1L, "ana@pagoflex.cl", RolUsuario.CLIENTE))
-        coEvery { api.obtenerUsuario(1L) } returns errorHttp(500)
+        coEvery { api.obtenerUsuario(1L, 1L) } returns errorHttp(500)
         assertNull(repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024"))
 
         val local = DatosPrueba.usuario(clave = Hash.sha256("Clave#2024"))
@@ -235,10 +239,29 @@ class PagoFlexRepositoryTest {
     }
 
     @Test
-    fun sincronizar_comoGestor_guardaDatosRemotosYFallaConErrorHttp() = runTest {
+    fun sincronizar_comoEjecutivo_traeLaCarteraCompleta() = runTest {
+        iniciarSesionComo(RolUsuario.EJECUTIVO, id = 3L)
+
+        coVerify { api.listarUsuarios() }
+        coVerify { api.listarCompromisos() }
+        coVerify { api.listarIncidencias() }
+        coVerify(exactly = 0) { api.listarCompromisosPorUsuario(any()) }
+        coVerify(exactly = 0) { api.listarIncidenciasPorUsuario(any()) }
+    }
+
+    @Test
+    fun usuarios_entregaTodosLosUsuariosDeLaBaseLocal() = runTest {
+        val todos = listOf(DatosPrueba.usuario(id = 1), DatosPrueba.usuario(id = 3, rol = RolUsuario.EJECUTIVO))
+        every { usuarioDao.observarTodos() } returns flowOf(todos)
+
+        assertEquals(todos, repository.usuarios().first())
+    }
+
+    @Test
+    fun sincronizar_comoAgente_guardaDatosRemotosYFallaConErrorHttp() = runTest {
         assertFalse(repository.sincronizar())
 
-        iniciarSesionComo(RolUsuario.GESTOR, id = 9L)
+        iniciarSesionComo(RolUsuario.AGENTE, id = 9L)
         coEvery { usuarioDao.obtenerPorId(2) } returns DatosPrueba.usuario(id = 2)
         coEvery { api.listarUsuarios() } returns Response.success(
             listOf(UsuarioRemoto(id = 2, nombre = "Ana", correo = "ana2@pagoflex.cl"))

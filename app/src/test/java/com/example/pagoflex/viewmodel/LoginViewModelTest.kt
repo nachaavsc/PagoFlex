@@ -44,14 +44,14 @@ class LoginViewModelTest {
     @Test
     fun iniciarSesion_conCredencialesValidas_asignaRolYLimpiaClave() {
         coEvery { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") } returns
-            DatosPrueba.usuario(rol = RolUsuario.GESTOR)
+            DatosPrueba.usuario(rol = RolUsuario.AGENTE)
 
         viewModel.onCorreoChange("ana@pagoflex.cl")
         viewModel.onClaveChange("Clave#2024")
         viewModel.iniciarSesion()
 
         val estado = viewModel.uiState.value
-        assertEquals(RolUsuario.GESTOR, estado.rolAutenticado)
+        assertEquals(RolUsuario.AGENTE, estado.rolAutenticado)
         assertEquals("", estado.clave)
         assertFalse(estado.cargando)
         assertNull(estado.errorGeneral)

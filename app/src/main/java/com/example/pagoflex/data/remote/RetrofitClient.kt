@@ -20,10 +20,15 @@ object RetrofitClient {
         .addInterceptor(logging)
         .build()
 
+    /** Id (del backend) del usuario con sesión iniciada; lo asigna PagoFlexApplication. */
+    @Volatile
+    var usuarioIdActual: () -> Long? = { null }
+
     val api: PagoFlexApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(client)
+            // Solo el gateway recibe X-Usuario-Id; mindicador.cl no lo necesita
+            .client(client.newBuilder().addInterceptor(UsuarioIdInterceptor { usuarioIdActual() }).build())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(PagoFlexApi::class.java)

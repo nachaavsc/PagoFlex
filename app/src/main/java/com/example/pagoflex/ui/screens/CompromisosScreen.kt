@@ -45,7 +45,9 @@ fun CompromisosScreen(
     val compromisos by viewModel.compromisos.collectAsState()
     val conteo by viewModel.conteoPorEstado.collectAsState()
     val filtroEstado by viewModel.filtroEstado.collectAsState()
-    val esGestor by viewModel.esGestor.collectAsState()
+    val esPersonal by viewModel.esPersonal.collectAsState()
+    val puedeCrearCompromiso by viewModel.puedeCrearCompromiso.collectAsState()
+    val puedePagar by viewModel.puedePagar.collectAsState()
     val vibrador = rememberVibrador()
 
     Scaffold(
@@ -54,7 +56,7 @@ fun CompromisosScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (esGestor) "Compromisos de clientes" else "Mis compromisos",
+                        if (esPersonal) "Compromisos de clientes" else "Mis compromisos",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
@@ -71,7 +73,7 @@ fun CompromisosScreen(
             )
         },
         floatingActionButton = {
-            if (esGestor) {
+            if (puedeCrearCompromiso) {
                 ExtendedFloatingActionButton(
                     onClick = onNuevoCompromiso,
                     containerColor = AzulCorporativo,
@@ -91,7 +93,7 @@ fun CompromisosScreen(
         ) {
             item {
                 Text(
-                    text = if (esGestor) "Revisa el estado de todos los compromisos asignados."
+                    text = if (esPersonal) "Revisa el estado de todos los compromisos asignados."
                     else "Consulta tus cuotas y paga las pendientes o vencidas.",
                     color = TextoGris,
                     fontSize = 14.sp
@@ -164,7 +166,7 @@ fun CompromisosScreen(
                         Text("Vencimiento: ${formatearFecha(compromiso.fechaVencimiento)}", color = TextoGris, fontSize = 13.sp)
                         Text("Folio: ${compromiso.folio}", color = TextoGris, fontSize = 13.sp)
 
-                        if (!esGestor && pagable) {
+                        if (puedePagar && pagable) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Button(
                                 onClick = {

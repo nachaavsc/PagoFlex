@@ -47,7 +47,8 @@ data class HomeUiState(
     val montoRecaudado: Long = 0L,
     val incidenciasAbiertas: Int = 0
 ) {
-    val esGestor: Boolean get() = rol == RolUsuario.GESTOR
+    val esPersonal: Boolean get() = RolUsuario.esPersonal(rol)
+    val esEjecutivo: Boolean get() = rol == RolUsuario.EJECUTIVO
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -83,12 +84,12 @@ class HomeViewModel(
         .flatMapLatest { usuario ->
             when {
                 usuario == null -> flowOf(HomeUiState())
-                usuario.rol == RolUsuario.GESTOR -> combine(
+                RolUsuario.esPersonal(usuario.rol) -> combine(
                     repository.compromisos,
                     repository.clientes,
                     repository.incidencias
                 ) { compromisos, clientes, incidencias ->
-                    resumenGestor(usuario, compromisos, clientes.size, incidencias)
+                    resumenCartera(usuario, compromisos, clientes.size, incidencias)
                 }
                 else -> combine(
                     repository.compromisosDeUsuario(usuario.id),
@@ -126,7 +127,7 @@ class HomeViewModel(
         )
     }
 
-    private fun resumenGestor(
+    private fun resumenCartera(
         usuario: UsuarioEntity,
         compromisos: List<CompromisoEntity>,
         totalClientes: Int,
