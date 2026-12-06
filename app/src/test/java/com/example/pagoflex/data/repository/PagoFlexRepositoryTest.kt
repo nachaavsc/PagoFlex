@@ -37,6 +37,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -206,6 +207,31 @@ class PagoFlexRepositoryTest {
 
         assertEquals(local, repository.iniciarSesion("  ANA@pagoflex.cl ", "Clave#2024"))
         assertEquals(local, repository.usuarioActual.value)
+    }
+
+    @Test
+    fun iniciarSesion_conGatewaySinServicio_lanzaServidorNoDisponibleSinUsarBaseLocal() = runTest {
+        coEvery { api.login(any()) } returns errorHttp(503)
+
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") }
+        }
+        assertNull(repository.usuarioActual.value)
+        coVerify(exactly = 0) { usuarioDao.autenticar(any(), any()) }
+
+        coEvery { api.login(any()) } returns Response.success(null)
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") }
+        }
+    }
+
+    @Test
+    fun iniciarSesion_conSolicitudInvalida_retornaNullSinUsarBaseLocal() = runTest {
+        coEvery { api.login(any()) } returns errorHttp(400)
+
+        assertNull(repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024"))
+        assertNull(repository.usuarioActual.value)
+        coVerify(exactly = 0) { usuarioDao.autenticar(any(), any()) }
     }
 
     @Test

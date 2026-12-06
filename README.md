@@ -95,11 +95,19 @@ com.example.pagoflex/
    git clone [https://github.com/nachaavsc/PagoFlex.git](https://github.com/nachaavsc/PagoFlex.git)
    ```
 2. Abrir la carpeta `PagoFlex-main` en **Android Studio** (Ladybug o superior) y esperar a que **Gradle Sync** descargue todas las dependencias.
-3. Iniciar los microservicios **Spring Boot** (`Eureka Server` en puerto `8761`, `API Gateway` en puerto `8080` y los servicios de negocio) y verificar la `BASE_URL` en `data/remote/RetrofitClient.kt`.
-4. Ejecutar un emulador con **Android 13 (API 33) o superior** o conectar un dispositivo físico con depuración USB activada y presionar **Run (`Shift + F10`)**.
-5. **Credenciales de prueba (Cliente):**
-    * **Correo:** `cliente@pagoflex.cl`
-    * **Contraseña:** `123456`
+3. Iniciar los microservicios **Spring Boot** con **Java 21** (los módulos con Spring Boot 3.3.5 no compilan con Java 25). Definir la clave de MySQL en la variable `DB_PASSWORD` y levantarlos en este orden: `eureka-server` (8761) → `Usuarios` (8082) → `Autenticacion` (8081) → `Compromisos` (8083) → `Incidencias` (8084) → `api-gateway` (8080). En `http://localhost:8761` deben aparecer todos registrados.
+4. La app apunta al gateway local con `BASE_URL = "http://10.0.2.2:8080/"` (`data/remote/RetrofitClient.kt`), que es la dirección del PC visto desde el emulador. Con un celular físico por USB, ejecutar `adb reverse tcp:8080 tcp:8080` y cambiar la URL a `http://127.0.0.1:8080/`. El tráfico HTTP solo se permite para esas direcciones locales (`res/xml/network_security_config.xml`).
+5. Ejecutar un emulador con **Android 13 (API 33) o superior** o conectar un dispositivo físico con depuración USB activada y presionar **Run (`Shift + F10`)**.
+6. **Credenciales de prueba** (iguales en la app y en el backend; la app envía la clave cifrada con SHA-256):
+
+    | Rol | Correo | Contraseña |
+    |---|---|---|
+    | Cliente | `cliente@pagoflex.cl` | `Cliente#2026` |
+    | Gestor | `gestor@pagoflex.cl` | `Gestor#2026` |
+
+    Si la base `pagoflex_autenticacion` se creó con la versión anterior (clave `123456` sin cifrar), ms-autenticacion la actualiza sola al arrancar.
+
+    Si el servidor no responde, la app lo indica con "No pudimos conectar con el servidor" en vez de "Correo o clave incorrectos". Sin red, la app usa la base local con las mismas credenciales.
 
 ### Ejecución de Pruebas Unitarias y Cobertura JaCoCo
 * **En Android Studio (App Móvil):**

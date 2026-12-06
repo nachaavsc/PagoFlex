@@ -71,10 +71,10 @@ class PagoFlexRepository(
         val usuario = try {
             val respuesta = api.login(mapOf("correo" to correoNormalizado, "clave" to claveHash))
             val credencial = respuesta.body()
-            if (!respuesta.isSuccessful || credencial == null) {
-                null
-            } else {
-                guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId) }, claveHash)
+            when {
+                respuesta.code() == 400 || respuesta.code() == 401 -> null
+                !respuesta.isSuccessful || credencial == null -> throw ServidorNoDisponibleException()
+                else -> guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId) }, claveHash)
             }
         } catch (e: IOException) {
             usuarioDao.autenticar(correoNormalizado, claveHash)

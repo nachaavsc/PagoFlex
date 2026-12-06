@@ -3,6 +3,7 @@ package com.example.pagoflex.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pagoflex.data.repository.PagoFlexRepository
+import com.example.pagoflex.data.repository.ServidorNoDisponibleException
 import com.example.pagoflex.model.LoginUIState
 import com.example.pagoflex.model.Validador
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +49,14 @@ class LoginViewModel(private val repository: PagoFlexRepository) : ViewModel() {
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true) }
-            val usuario = repository.iniciarSesion(state.correo, state.clave)
+            val usuario = try {
+                repository.iniciarSesion(state.correo, state.clave)
+            } catch (e: ServidorNoDisponibleException) {
+                _uiState.update {
+                    it.copy(cargando = false, errorGeneral = "No pudimos conectar con el servidor. Intenta nuevamente.")
+                }
+                return@launch
+            }
             _uiState.update {
                 if (usuario == null) {
                     it.copy(cargando = false, errorGeneral = "Correo o clave incorrectos")
