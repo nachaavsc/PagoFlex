@@ -93,7 +93,9 @@ class PerfilViewModel(
     }
 
     fun onDireccionChange(valor: String) {
-        _uiState.update { it.copy(direccion = valor) }
+        _uiState.update {
+            it.copy(direccion = valor, direccionError = Validador.revalidar(it.direccionError) { Validador.direccion(valor) })
+        }
     }
 
     fun guardarPerfil() {
@@ -101,10 +103,12 @@ class PerfilViewModel(
         val validado = state.copy(
             nombreError = Validador.nombre(state.nombre),
             correoError = Validador.correo(state.correo),
-            telefonoError = Validador.telefono(state.telefono)
+            telefonoError = Validador.telefono(state.telefono),
+            direccionError = Validador.direccion(state.direccion)
         )
         _uiState.value = validado
-        if (listOf(validado.nombreError, validado.correoError, validado.telefonoError).any { it != null }) return
+        val errores = listOf(validado.nombreError, validado.correoError, validado.telefonoError, validado.direccionError)
+        if (errores.any { it != null }) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true) }

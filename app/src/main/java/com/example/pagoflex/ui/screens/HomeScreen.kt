@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pagoflex.data.local.EstadoPago
+import com.example.pagoflex.data.local.RolUsuario
 import com.example.pagoflex.ui.components.EstadoBadge
 import com.example.pagoflex.ui.components.TarjetaResumen
 import com.example.pagoflex.ui.theme.*
@@ -43,6 +44,7 @@ fun HomeScreen(
     onNavegarHistorial: () -> Unit,
     onNavegarIncidencias: () -> Unit,
     onNavegarNuevoCompromiso: () -> Unit,
+    onNavegarUsuarios: () -> Unit,
     onPagar: (Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -61,7 +63,7 @@ fun HomeScreen(
                             fontSize = 20.sp
                         )
                         Text(
-                            if (uiState.esGestor) "Gestor de cobranza" else "Cliente",
+                            RolUsuario.etiqueta(uiState.rol),
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 13.sp
                         )
@@ -76,7 +78,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            if (!uiState.esGestor) {
+            if (!uiState.esPersonal) {
                 FloatingActionButton(
                     onClick = onNavegarFormulario,
                     containerColor = AzulCorporativo,
@@ -96,8 +98,15 @@ fun HomeScreen(
         ) {
             item { TarjetaIndicadores(indicadores) }
 
-            if (uiState.esGestor) {
-                inicioGestor(
+            if (uiState.esEjecutivo) {
+                inicioEjecutivo(
+                    uiState = uiState,
+                    onNavegarCompromisos = onNavegarCompromisos,
+                    onNavegarIncidencias = onNavegarIncidencias,
+                    onNavegarUsuarios = onNavegarUsuarios
+                )
+            } else if (uiState.esPersonal) {
+                inicioAgente(
                     uiState = uiState,
                     onNavegarCompromisos = onNavegarCompromisos,
                     onNavegarIncidencias = onNavegarIncidencias,
@@ -247,7 +256,7 @@ private fun LazyListScope.inicioCliente(
     }
 }
 
-private fun LazyListScope.inicioGestor(
+private fun LazyListScope.inicioAgente(
     uiState: HomeUiState,
     onNavegarCompromisos: () -> Unit,
     onNavegarIncidencias: () -> Unit,
@@ -257,22 +266,7 @@ private fun LazyListScope.inicioGestor(
         Text("Resumen de cartera", color = TextoOscuro, fontWeight = FontWeight.Bold, fontSize = 18.sp)
     }
 
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TarjetaResumen("Clientes", uiState.totalClientes.toString(), AzulCorporativo, Modifier.weight(1f))
-                TarjetaResumen("Compromisos", uiState.totalCompromisos.toString(), AzulCorporativo, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TarjetaResumen("Por cobrar", formatearMonto(uiState.totalPorPagar), Ambar, Modifier.weight(1f))
-                TarjetaResumen("Recaudado", formatearMonto(uiState.montoRecaudado), VerdeEsmeralda, Modifier.weight(1f))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TarjetaResumen("Vencidos", uiState.cantidadVencidos.toString(), Coral, Modifier.weight(1f))
-                TarjetaResumen("Incidencias abiertas", uiState.incidenciasAbiertas.toString(), Ambar, Modifier.weight(1f))
-            }
-        }
-    }
+    item { ResumenCartera(uiState) }
 
     item { TarjetaCumplimiento(uiState) }
 
@@ -296,6 +290,51 @@ private fun LazyListScope.inicioGestor(
         ) {
             AccesoDirecto("Ver compromisos", onNavegarCompromisos, Modifier.weight(1f))
             AccesoDirecto("Revisar incidencias", onNavegarIncidencias, Modifier.weight(1f))
+        }
+    }
+}
+
+/** El ejecutivo supervisa: ve la cartera y los usuarios, pero no asigna ni resuelve casos. */
+private fun LazyListScope.inicioEjecutivo(
+    uiState: HomeUiState,
+    onNavegarCompromisos: () -> Unit,
+    onNavegarIncidencias: () -> Unit,
+    onNavegarUsuarios: () -> Unit
+) {
+    item {
+        Text("Panel ejecutivo", color = TextoOscuro, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    }
+
+    item { ResumenCartera(uiState) }
+
+    item { TarjetaCumplimiento(uiState) }
+
+    item {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AccesoDirecto("Compromisos", onNavegarCompromisos, Modifier.weight(1f))
+            AccesoDirecto("Incidencias", onNavegarIncidencias, Modifier.weight(1f))
+            AccesoDirecto("Usuarios", onNavegarUsuarios, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ResumenCartera(uiState: HomeUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TarjetaResumen("Clientes", uiState.totalClientes.toString(), AzulCorporativo, Modifier.weight(1f))
+            TarjetaResumen("Compromisos", uiState.totalCompromisos.toString(), AzulCorporativo, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TarjetaResumen("Por cobrar", formatearMonto(uiState.totalPorPagar), Ambar, Modifier.weight(1f))
+            TarjetaResumen("Recaudado", formatearMonto(uiState.montoRecaudado), VerdeEsmeralda, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TarjetaResumen("Vencidos", uiState.cantidadVencidos.toString(), Coral, Modifier.weight(1f))
+            TarjetaResumen("Incidencias abiertas", uiState.incidenciasAbiertas.toString(), Ambar, Modifier.weight(1f))
         }
     }
 }
@@ -325,7 +364,7 @@ private fun TarjetaCumplimiento(uiState: HomeUiState) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    if (uiState.esGestor) "Cumplimiento de la cartera" else "Tu cumplimiento financiero",
+                    if (uiState.esPersonal) "Cumplimiento de la cartera" else "Tu cumplimiento financiero",
                     color = TextoOscuro,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
@@ -351,7 +390,7 @@ private fun TarjetaCumplimiento(uiState: HomeUiState) {
                 color = TextoGris,
                 fontSize = 13.sp
             )
-            if (!uiState.esGestor) {
+            if (!uiState.esPersonal) {
                 Text(
                     when (uiState.rachaAlDia) {
                         0 -> "Paga tu próxima cuota a tiempo para iniciar una racha"

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 class RecuperarClaveViewModel(private val repository: PagoFlexRepository) : ViewModel() {
 
@@ -79,7 +80,14 @@ class RecuperarClaveViewModel(private val repository: PagoFlexRepository) : View
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true) }
-            val restablecida = runCatching { repository.restablecerClave(state.correo, state.telefono, state.clave) }.getOrDefault(false)
+            val restablecida = try {
+                repository.restablecerClave(state.correo, state.telefono, state.clave)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(cargando = false, errorGeneral = ERROR_CONEXION) }
+                return@launch
+            }
             _uiState.update {
                 if (restablecida) {
                     it.copy(cargando = false, mensajeExito = "Clave actualizada. Ya puedes iniciar sesión.")

@@ -53,6 +53,9 @@ class PagoFlexRepository(
 
     val clientes: Flow<List<UsuarioEntity>> = usuarioDao.observarPorRol(RolUsuario.CLIENTE)
 
+    /** Todos los usuarios con su rol, para la pantalla de supervisión del ejecutivo. */
+    fun usuarios(): Flow<List<UsuarioEntity>> = usuarioDao.observarTodos()
+
     fun compromisosDeUsuario(usuarioId: Int): Flow<List<CompromisoEntity>> =
         compromisoDao.observarPorUsuario(usuarioId)
 
@@ -71,10 +74,10 @@ class PagoFlexRepository(
         val usuario = try {
             val respuesta = api.login(mapOf("correo" to correoNormalizado, "clave" to claveHash))
             val credencial = respuesta.body()
-            if (!respuesta.isSuccessful || credencial == null) {
-                null
-            } else {
-                guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId) }, claveHash)
+            when {
+                respuesta.code() == 400 || respuesta.code() == 401 -> null
+                !respuesta.isSuccessful || credencial == null -> throw ServidorNoDisponibleException()
+                else -> guardarUsuarioRemoto(llamar { api.obtenerUsuario(credencial.usuarioId, credencial.usuarioId) }, claveHash)
             }
         } catch (e: IOException) {
             usuarioDao.autenticar(correoNormalizado, claveHash)
@@ -91,9 +94,9 @@ class PagoFlexRepository(
     suspend fun sincronizar(): Boolean {
         val usuario = _usuarioActual.value ?: return false
         return try {
-            val esGestor = usuario.rol == RolUsuario.GESTOR
-            if (esGestor) llamar { api.listarUsuarios() }.forEach { guardarUsuarioRemoto(it) }
-            val compromisosRemotos = if (esGestor) {
+            val esPersonal = RolUsuario.esPersonal(usuario.rol)
+            if (esPersonal) llamar { api.listarUsuarios() }.forEach { guardarUsuarioRemoto(it) }
+            val compromisosRemotos = if (esPersonal) {
                 llamar { api.listarCompromisos() }
             } else {
                 llamar { api.listarCompromisosPorUsuario(usuario.id.toLong()) }
@@ -102,7 +105,7 @@ class PagoFlexRepository(
                 val compromiso = guardarCompromisoRemoto(remoto) ?: return@forEach
                 llamar { api.listarPagos(compromiso.id.toLong()) }.forEach { guardarPagoRemoto(it, compromiso) }
             }
-            val incidenciasRemotas = if (esGestor) {
+            val incidenciasRemotas = if (esPersonal) {
                 llamar { api.listarIncidencias() }
             } else {
                 llamar { api.listarIncidenciasPorUsuario(usuario.id.toLong()) }
@@ -136,14 +139,22 @@ class PagoFlexRepository(
             )
         }.usuarioId
 
+    /**
+     * El teléfono lo verifica ms-autenticacion contra ms-usuarios; la app ya no lee el perfil ni compara datos.
+     * Retorna false si el correo y el teléfono no coinciden; lanza ServidorNoDisponibleException si el servidor falla.
+     */
     suspend fun restablecerClave(correo: String, telefono: String, nuevaClave: String): Boolean {
         val correoNormalizado = normalizarCorreo(correo)
-        val respuesta = api.obtenerUsuarioPorCorreo(correoNormalizado)
-        val remoto = respuesta.body()
-        if (!respuesta.isSuccessful || remoto == null) return false
-        if (Validador.normalizarTelefono(remoto.telefono.orEmpty()) != Validador.normalizarTelefono(telefono)) return false
         val nuevoHash = Hash.sha256(nuevaClave)
-        llamar { api.cambiarClave(mapOf("correo" to correoNormalizado, "nuevaClave" to nuevoHash)) }
+        val respuesta = api.recuperarClave(
+            mapOf(
+                "correo" to correoNormalizado,
+                "telefono" to Validador.normalizarTelefono(telefono),
+                "nuevaClave" to nuevoHash
+            )
+        )
+        if (respuesta.code() == 400) return false
+        if (!respuesta.isSuccessful) throw ServidorNoDisponibleException()
         usuarioDao.obtenerPorCorreo(correoNormalizado)?.let { usuarioDao.actualizarClave(it.id, nuevoHash) }
         return true
     }
@@ -169,11 +180,22 @@ class PagoFlexRepository(
     fun verificarClave(clave: String): Boolean =
         _usuarioActual.value?.clave == Hash.sha256(clave)
 
+    /**
+     * El servidor valida la clave actual. Retorna false si no es correcta (401);
+     * lanza ServidorNoDisponibleException si el servidor falla.
+     */
     suspend fun cambiarClave(claveActual: String, nuevaClave: String): Boolean {
         val usuario = _usuarioActual.value ?: return false
-        if (!verificarClave(claveActual)) return false
         val nuevoHash = Hash.sha256(nuevaClave)
-        llamar { api.cambiarClave(mapOf("correo" to usuario.correo, "nuevaClave" to nuevoHash)) }
+        val respuesta = api.cambiarClave(
+            mapOf(
+                "correo" to usuario.correo,
+                "claveActual" to Hash.sha256(claveActual),
+                "nuevaClave" to nuevoHash
+            )
+        )
+        if (respuesta.code() == 401) return false
+        if (!respuesta.isSuccessful) throw ServidorNoDisponibleException()
         usuarioDao.actualizarClave(usuario.id, nuevoHash)
         _usuarioActual.value = usuario.copy(clave = nuevoHash)
         return true

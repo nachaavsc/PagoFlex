@@ -7,6 +7,7 @@ import com.example.pagoflex.data.local.UsuarioEntity
 import com.example.pagoflex.data.repository.DatosPrueba
 import com.example.pagoflex.data.repository.PagoFlexRepository
 import com.example.pagoflex.data.repository.ReglaCorrutinas
+import com.example.pagoflex.data.repository.ServidorNoDisponibleException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -43,14 +44,14 @@ class LoginViewModelTest {
     @Test
     fun iniciarSesion_conCredencialesValidas_asignaRolYLimpiaClave() {
         coEvery { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") } returns
-            DatosPrueba.usuario(rol = RolUsuario.GESTOR)
+            DatosPrueba.usuario(rol = RolUsuario.AGENTE)
 
         viewModel.onCorreoChange("ana@pagoflex.cl")
         viewModel.onClaveChange("Clave#2024")
         viewModel.iniciarSesion()
 
         val estado = viewModel.uiState.value
-        assertEquals(RolUsuario.GESTOR, estado.rolAutenticado)
+        assertEquals(RolUsuario.AGENTE, estado.rolAutenticado)
         assertEquals("", estado.clave)
         assertFalse(estado.cargando)
         assertNull(estado.errorGeneral)
@@ -66,6 +67,20 @@ class LoginViewModelTest {
 
         val estado = viewModel.uiState.value
         assertEquals("Correo o clave incorrectos", estado.errorGeneral)
+        assertNull(estado.rolAutenticado)
+        assertFalse(estado.cargando)
+    }
+
+    @Test
+    fun iniciarSesion_conServidorNoDisponible_muestraErrorDeConexion() {
+        coEvery { repository.iniciarSesion(any(), any()) } throws ServidorNoDisponibleException()
+
+        viewModel.onCorreoChange("ana@pagoflex.cl")
+        viewModel.onClaveChange("Clave#2024")
+        viewModel.iniciarSesion()
+
+        val estado = viewModel.uiState.value
+        assertEquals("No pudimos conectar con el servidor. Intenta nuevamente.", estado.errorGeneral)
         assertNull(estado.rolAutenticado)
         assertFalse(estado.cargando)
     }

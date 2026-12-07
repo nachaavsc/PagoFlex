@@ -18,11 +18,19 @@ object DatosIniciales {
         ),
         UsuarioEntity(
             nombre = "Matías Fuentes",
-            correo = "gestor@pagoflex.cl",
-            clave = Hash.sha256("Gestor#2026"),
-            rol = RolUsuario.GESTOR,
+            correo = "agente@pagoflex.cl",
+            clave = Hash.sha256("Agente#2026"),
+            rol = RolUsuario.AGENTE,
             telefono = "+56987654321",
             direccion = "Huérfanos 950, Santiago"
+        ),
+        UsuarioEntity(
+            nombre = "Valentina Soto",
+            correo = "ejecutivo@pagoflex.cl",
+            clave = Hash.sha256("Ejecutivo#2026"),
+            rol = RolUsuario.EJECUTIVO,
+            telefono = "+56955554444",
+            direccion = "Apoquindo 3000, Las Condes"
         )
     )
 

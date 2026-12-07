@@ -3,6 +3,7 @@ package com.example.pagoflex.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pagoflex.data.repository.PagoFlexRepository
+import com.example.pagoflex.data.repository.ServidorNoDisponibleException
 import com.example.pagoflex.model.RegistroUIState
 import com.example.pagoflex.model.Validador
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +85,11 @@ class RegistroViewModel(private val repository: PagoFlexRepository) : ViewModel(
                 _uiState.update { it.copy(cargando = false, correoError = e.message ?: "No se pudo crear la cuenta") }
                 return@launch
             }
-            val usuario = repository.iniciarSesion(state.correo, state.clave)
+            val usuario = try {
+                repository.iniciarSesion(state.correo, state.clave)
+            } catch (e: ServidorNoDisponibleException) {
+                null
+            }
             _uiState.update { it.copy(cargando = false, rolAutenticado = usuario?.rol) }
         }
     }

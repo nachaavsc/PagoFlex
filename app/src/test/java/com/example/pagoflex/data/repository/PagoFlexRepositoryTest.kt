@@ -27,6 +27,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,6 +39,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -162,7 +165,7 @@ class PagoFlexRepositoryTest {
 
     private suspend fun iniciarSesionComo(rol: String, id: Long = 1L): UsuarioEntity? {
         coEvery { api.login(any()) } returns Response.success(LoginResponse(1L, id, "ana@pagoflex.cl", rol))
-        coEvery { api.obtenerUsuario(id) } returns Response.success(
+        coEvery { api.obtenerUsuario(id, id) } returns Response.success(
             UsuarioRemoto(id = id, nombre = "Ana Pérez", correo = " Ana@PagoFlex.cl ", telefono = "+56912345678", rol = rol)
         )
         coEvery { api.listarCompromisosPorUsuario(any()) } returns Response.success(emptyList())
@@ -183,6 +186,8 @@ class PagoFlexRepositoryTest {
         assertTrue(repository.verificarClave("Clave#2024"))
         assertFalse(repository.verificarClave("otra"))
         coVerify { usuarioDao.guardar(usuario!!) }
+        // El perfil se pide con X-Usuario-Id del usuario que acaba de ingresar (si no, ms-usuarios responde 403)
+        coVerify { api.obtenerUsuario(1L, 1L) }
         coVerify { api.listarCompromisosPorUsuario(1L) }
         coVerify { compromisoDao.marcarVencidos(any()) }
 
@@ -196,7 +201,7 @@ class PagoFlexRepositoryTest {
         assertNull(repository.iniciarSesion("ana@pagoflex.cl", "mala"))
 
         coEvery { api.login(any()) } returns Response.success(LoginResponse(1L, 1L, "ana@pagoflex.cl", RolUsuario.CLIENTE))
-        coEvery { api.obtenerUsuario(1L) } returns errorHttp(500)
+        coEvery { api.obtenerUsuario(1L, 1L) } returns errorHttp(500)
         assertNull(repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024"))
 
         val local = DatosPrueba.usuario(clave = Hash.sha256("Clave#2024"))
@@ -209,10 +214,120 @@ class PagoFlexRepositoryTest {
     }
 
     @Test
-    fun sincronizar_comoGestor_guardaDatosRemotosYFallaConErrorHttp() = runTest {
+    fun iniciarSesion_conGatewaySinServicio_lanzaServidorNoDisponibleSinUsarBaseLocal() = runTest {
+        coEvery { api.login(any()) } returns errorHttp(503)
+
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") }
+        }
+        assertNull(repository.usuarioActual.value)
+        coVerify(exactly = 0) { usuarioDao.autenticar(any(), any()) }
+
+        coEvery { api.login(any()) } returns Response.success(null)
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024") }
+        }
+    }
+
+    @Test
+    fun iniciarSesion_conSolicitudInvalida_retornaNullSinUsarBaseLocal() = runTest {
+        coEvery { api.login(any()) } returns errorHttp(400)
+
+        assertNull(repository.iniciarSesion("ana@pagoflex.cl", "Clave#2024"))
+        assertNull(repository.usuarioActual.value)
+        coVerify(exactly = 0) { usuarioDao.autenticar(any(), any()) }
+    }
+
+    @Test
+    fun cambiarClave_enviaClaveActualYActualizaSoloSiElServidorAcepta() = runTest {
+        iniciarSesionComo(RolUsuario.CLIENTE)
+        val cuerpo = slot<Map<String, String>>()
+        coEvery { api.cambiarClave(capture(cuerpo)) } returns
+            Response.success(LoginResponse(1L, 1L, "ana@pagoflex.cl", RolUsuario.CLIENTE))
+
+        assertTrue(repository.cambiarClave("Clave#2024", "Nueva#2025"))
+
+        assertEquals(
+            mapOf(
+                "correo" to "ana@pagoflex.cl",
+                "claveActual" to Hash.sha256("Clave#2024"),
+                "nuevaClave" to Hash.sha256("Nueva#2025")
+            ),
+            cuerpo.captured
+        )
+        coVerify { usuarioDao.actualizarClave(1, Hash.sha256("Nueva#2025")) }
+        assertEquals(Hash.sha256("Nueva#2025"), repository.usuarioActual.value?.clave)
+    }
+
+    @Test
+    fun cambiarClave_rechazadaPorElServidor_noCambiaNadaYServidorCaidoLanza() = runTest {
+        iniciarSesionComo(RolUsuario.CLIENTE)
+        coEvery { api.cambiarClave(any()) } returns errorHttp(401)
+
+        assertFalse(repository.cambiarClave("Mala#2024", "Nueva#2025"))
+        coVerify(exactly = 0) { usuarioDao.actualizarClave(any(), any()) }
+        assertEquals(Hash.sha256("Clave#2024"), repository.usuarioActual.value?.clave)
+
+        coEvery { api.cambiarClave(any()) } returns errorHttp(503)
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.cambiarClave("Clave#2024", "Nueva#2025") }
+        }
+        coVerify(exactly = 0) { usuarioDao.actualizarClave(any(), any()) }
+    }
+
+    @Test
+    fun restablecerClave_elServidorVerificaElTelefonoSinLeerElPerfil() = runTest {
+        val cuerpo = slot<Map<String, String>>()
+        coEvery { api.recuperarClave(capture(cuerpo)) } returns
+            Response.success(LoginResponse(1L, 1L, "ana@pagoflex.cl", RolUsuario.CLIENTE))
+        coEvery { usuarioDao.obtenerPorCorreo("ana@pagoflex.cl") } returns DatosPrueba.usuario(id = 1)
+
+        assertTrue(repository.restablecerClave(" Ana@PagoFlex.cl ", "+569 1234 5678", "Nueva#2025"))
+
+        assertEquals(
+            mapOf("correo" to "ana@pagoflex.cl", "telefono" to "+56912345678", "nuevaClave" to Hash.sha256("Nueva#2025")),
+            cuerpo.captured
+        )
+        coVerify { usuarioDao.actualizarClave(1, Hash.sha256("Nueva#2025")) }
+    }
+
+    @Test
+    fun restablecerClave_datosQueNoCoinciden_retornaFalseYServidorCaidoLanza() = runTest {
+        coEvery { api.recuperarClave(any()) } returns errorHttp(400)
+
+        assertFalse(repository.restablecerClave("ana@pagoflex.cl", "+56900000000", "Nueva#2025"))
+        coVerify(exactly = 0) { usuarioDao.actualizarClave(any(), any()) }
+
+        coEvery { api.recuperarClave(any()) } returns errorHttp(503)
+        assertThrows(ServidorNoDisponibleException::class.java) {
+            kotlinx.coroutines.runBlocking { repository.restablecerClave("ana@pagoflex.cl", "+56912345678", "Nueva#2025") }
+        }
+    }
+
+    @Test
+    fun sincronizar_comoEjecutivo_traeLaCarteraCompleta() = runTest {
+        iniciarSesionComo(RolUsuario.EJECUTIVO, id = 3L)
+
+        coVerify { api.listarUsuarios() }
+        coVerify { api.listarCompromisos() }
+        coVerify { api.listarIncidencias() }
+        coVerify(exactly = 0) { api.listarCompromisosPorUsuario(any()) }
+        coVerify(exactly = 0) { api.listarIncidenciasPorUsuario(any()) }
+    }
+
+    @Test
+    fun usuarios_entregaTodosLosUsuariosDeLaBaseLocal() = runTest {
+        val todos = listOf(DatosPrueba.usuario(id = 1), DatosPrueba.usuario(id = 3, rol = RolUsuario.EJECUTIVO))
+        every { usuarioDao.observarTodos() } returns flowOf(todos)
+
+        assertEquals(todos, repository.usuarios().first())
+    }
+
+    @Test
+    fun sincronizar_comoAgente_guardaDatosRemotosYFallaConErrorHttp() = runTest {
         assertFalse(repository.sincronizar())
 
-        iniciarSesionComo(RolUsuario.GESTOR, id = 9L)
+        iniciarSesionComo(RolUsuario.AGENTE, id = 9L)
         coEvery { usuarioDao.obtenerPorId(2) } returns DatosPrueba.usuario(id = 2)
         coEvery { api.listarUsuarios() } returns Response.success(
             listOf(UsuarioRemoto(id = 2, nombre = "Ana", correo = "ana2@pagoflex.cl"))

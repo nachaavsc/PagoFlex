@@ -16,7 +16,7 @@
 ## 3. Funcionalidades
 
 ### Aplicación Móvil (Kotlin + Jetpack Compose + MVVM)
-* **Acceso y Roles:** Inicio de sesión, registro con validación de contraseña segura, recuperación de clave, edición de perfil, cambio de contraseña encriptada (`Hash.kt`) y navegación diferenciada para perfiles **Cliente** y **Gestor**.
+* **Acceso y Roles:** Inicio de sesión, registro con validación de contraseña segura, recuperación de clave, edición de perfil, cambio de contraseña encriptada (`Hash.kt`) y navegación diferenciada para perfiles **Cliente**, **Agente** y **Ejecutivo**.
 * **Gestión de Compromisos y Cuotas (CRUD):** Creación de compromisos financieros (monto, organización, fecha real del sistema y estado), visualización de cuotas pendientes/pagadas, confirmación de pagos paso a paso e historial detallado.
 * **Indicadores Económicos en Tiempo Real:** Visualización en la pantalla de inicio del valor diario de la **UF** y el **Dólar** mediante consumo de API externa independiente.
 * **Hábito y Gamificación:** Indicador dinámico de cumplimiento (`Cumplimiento.kt`) calculado a partir del historial de pagos puntuales y sistema de recordatorios configurables.
@@ -95,11 +95,52 @@ com.example.pagoflex/
    git clone [https://github.com/nachaavsc/PagoFlex.git](https://github.com/nachaavsc/PagoFlex.git)
    ```
 2. Abrir la carpeta `PagoFlex-main` en **Android Studio** (Ladybug o superior) y esperar a que **Gradle Sync** descargue todas las dependencias.
-3. Iniciar los microservicios **Spring Boot** (`Eureka Server` en puerto `8761`, `API Gateway` en puerto `8080` y los servicios de negocio) y verificar la `BASE_URL` en `data/remote/RetrofitClient.kt`.
-4. Ejecutar un emulador con **Android 13 (API 33) o superior** o conectar un dispositivo físico con depuración USB activada y presionar **Run (`Shift + F10`)**.
-5. **Credenciales de prueba (Cliente):**
-    * **Correo:** `cliente@pagoflex.cl`
-    * **Contraseña:** `123456`
+3. Iniciar los microservicios **Spring Boot** con **Java 21** (los módulos con Spring Boot 3.3.5 no compilan con Java 25). Definir la clave de MySQL en la variable `DB_PASSWORD` y levantarlos en este orden: `eureka-server` (8761) → `Usuarios` (8082) → `Autenticacion` (8081) → `Compromisos` (8083) → `Incidencias` (8084) → `api-gateway` (8080). En `http://localhost:8761` deben aparecer todos registrados.
+4. La app apunta al gateway local con `BASE_URL = "http://10.0.2.2:8080/"` (`data/remote/RetrofitClient.kt`), que es la dirección del PC visto desde el emulador. Con un celular físico por USB, ejecutar `adb reverse tcp:8080 tcp:8080` y cambiar la URL a `http://127.0.0.1:8080/`. El tráfico HTTP solo se permite para esas direcciones locales (`res/xml/network_security_config.xml`).
+5. Ejecutar un emulador con **Android 13 (API 33) o superior** o conectar un dispositivo físico con depuración USB activada y presionar **Run (`Shift + F10`)**.
+6. **Credenciales de prueba** (iguales en la app y en el backend; la app envía la clave cifrada con SHA-256):
+
+    | Rol | Correo | Contraseña |
+    |---|---|---|
+    | Cliente | `cliente@pagoflex.cl` | `Cliente#2026` |
+    | Agente | `agente@pagoflex.cl` | `Agente#2026` |
+    | Ejecutivo | `ejecutivo@pagoflex.cl` | `Ejecutivo#2026` |
+
+    Si la base `pagoflex_autenticacion` se creó con una versión anterior, ms-autenticacion y ms-usuarios la actualizan solos al arrancar: la clave `123456` sin cifrar pasa a SHA-256 y el antiguo `gestor@pagoflex.cl` se convierte en `agente@pagoflex.cl`. Si además se registraron otros usuarios en esas bases, conviene borrar `pagoflex_usuarios` y `pagoflex_autenticacion` para que los ids precargados queden alineados (1 cliente, 2 agente, 3 ejecutivo).
+
+    Si el servidor no responde, la app lo indica con "No pudimos conectar con el servidor" en vez de "Correo o clave incorrectos". Sin red, la app usa la base local con las mismas credenciales.
+
+### Roles y permisos
+
+| Acción | Cliente | Agente | Ejecutivo |
+|---|---|---|---|
+| Ver sus propios compromisos e incidencias | ✓ | ✓ (de todos) | ✓ (de todos) |
+| Pagar cuotas e historial de pagos | ✓ | | |
+| Reportar incidencias | ✓ | | |
+| Asignar compromisos a clientes | | ✓ | |
+| Resolver incidencias | | ✓ | |
+| Panel ejecutivo (resumen de cartera, solo lectura) | | | ✓ |
+| Ver todos los usuarios y sus roles | | | ✓ |
+
+* **En la app:** cada rol tiene su propio inicio, y `model/Permisos.kt` bloquea las rutas de otros roles; si alguien intenta abrirlas, vuelve al inicio.
+* **En los microservicios:** la app envía el header `X-Usuario-Id` con el id del usuario conectado. Cada servicio busca el rol de ese usuario en ms-usuarios (nunca usa un rol enviado por la app) y responde `403 {"error":"Acceso denegado"}` si no tiene permiso. Al editar un perfil, el rol solo cambia si lo hace un ejecutivo.
+* **Limitación:** el header identifica al usuario, pero no lo autentica (el proyecto no usa tokens JWT). Un cliente que llame a la API directamente podría enviar otro id.
+
+### Cambio y recuperación de clave (validados en el servidor)
+
+| Acción | Endpoint | Qué valida el backend |
+|---|---|---|
+| Cambiar clave | `PUT /api/auth/cambiar-clave` `{correo, claveActual, nuevaClave}` | Que `claveActual` coincida con la guardada. Si no, responde `401` y no cambia nada. |
+| Recuperar clave | `POST /api/auth/recuperar-clave` `{correo, telefono, nuevaClave}` | ms-autenticacion consulta a ms-usuarios (`POST /api/usuarios/verificar-telefono`) si el teléfono corresponde al correo. Si no coincide, responde `400`; si ms-usuarios no responde, `503`. |
+
+* La app ya no descarga el perfil ni compara el teléfono por su cuenta. `GET /api/usuarios/correo/{correo}` dejó de ser público, porque exponía el teléfono que se usa para recuperar la clave.
+* `verificar-telefono` solo responde `{"coincide": true|false}`, sin datos del usuario.
+* Los campos de clave tienen un ícono para mostrar u ocultar lo escrito.
+* Validaciones de formularios:
+  * El nombre solo acepta letras, tildes, espacios, apóstrofo y guion.
+  * La organización y el concepto de un compromiso deben tener entre 3 y 60 caracteres.
+  * La dirección es opcional, pero si se ingresa debe tener entre 5 y 100 caracteres.
+* **Limitación:** la recuperación hereda la limitación del header `X-Usuario-Id`. Sin autenticación real (JWT), quien llame a la API directamente haciéndose pasar por otro usuario podría leer o cambiar su teléfono y, con eso, recuperar su clave.
 
 ### Ejecución de Pruebas Unitarias y Cobertura JaCoCo
 * **En Android Studio (App Móvil):**

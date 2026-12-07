@@ -10,11 +10,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +39,9 @@ fun CampoTexto(
     habilitado: Boolean = true,
     lineasMinimas: Int = 1
 ) {
+    // Cada campo de clave recuerda si el usuario eligió verla (también al rotar la pantalla)
+    var claveVisible by rememberSaveable { mutableStateOf(false) }
+
     OutlinedTextField(
         value = valor,
         onValueChange = onValorChange,
@@ -43,7 +51,19 @@ fun CampoTexto(
         enabled = habilitado,
         isError = error != null,
         supportingText = error?.let { mensaje -> { MensajeCampo(mensaje) } },
-        visualTransformation = if (esClave) PasswordVisualTransformation() else VisualTransformation.None,
+        visualTransformation = if (esClave && !claveVisible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (esClave) {
+            {
+                IconButton(onClick = { claveVisible = !claveVisible }, enabled = habilitado) {
+                    Icon(
+                        imageVector = if (claveVisible) IconosClave.Ocultar else IconosClave.Mostrar,
+                        contentDescription = if (claveVisible) "Ocultar clave" else "Mostrar clave"
+                    )
+                }
+            }
+        } else {
+            null
+        },
         keyboardOptions = KeyboardOptions(
             keyboardType = if (esClave) KeyboardType.Password else tipoTeclado
         ),

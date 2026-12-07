@@ -19,6 +19,7 @@ class PagoFlexViewModelFactory(
         modelClass.isAssignableFrom(CompromisosViewModel::class.java) -> CompromisosViewModel(repository)
         modelClass.isAssignableFrom(HistorialViewModel::class.java) -> HistorialViewModel(repository)
         modelClass.isAssignableFrom(IncidenciasViewModel::class.java) -> IncidenciasViewModel(repository)
+        modelClass.isAssignableFrom(UsuariosViewModel::class.java) -> UsuariosViewModel(repository)
         modelClass.isAssignableFrom(PerfilViewModel::class.java) -> PerfilViewModel(repository, almacenImagenes)
         modelClass.isAssignableFrom(LoginViewModel::class.java) -> LoginViewModel(repository)
         modelClass.isAssignableFrom(RegistroViewModel::class.java) -> RegistroViewModel(repository)

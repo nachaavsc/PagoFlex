@@ -6,7 +6,17 @@ import androidx.room.PrimaryKey
 
 object RolUsuario {
     const val CLIENTE = "CLIENTE"
-    const val GESTOR = "GESTOR"
+    const val AGENTE = "AGENTE"
+    const val EJECUTIVO = "EJECUTIVO"
+
+    /** Agente y ejecutivo ven la cartera completa; el cliente solo sus propios datos. */
+    fun esPersonal(rol: String?): Boolean = rol == AGENTE || rol == EJECUTIVO
+
+    fun etiqueta(rol: String?): String = when (rol) {
+        AGENTE -> "Agente de cobranza"
+        EJECUTIVO -> "Ejecutivo de cuentas"
+        else -> "Cliente"
+    }
 }
 
 @Entity(
