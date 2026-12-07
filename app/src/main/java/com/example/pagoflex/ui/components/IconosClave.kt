@@ -6,10 +6,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/**
- * Íconos de ojo abierto/cerrado (trazos de Material Icons "visibility" y "visibility_off").
- * Se definen aquí para no sumar la dependencia material-icons-extended solo por dos íconos.
- */
 object IconosClave {
 
     val Mostrar: ImageVector by lazy {

@@ -39,7 +39,6 @@ fun CampoTexto(
     habilitado: Boolean = true,
     lineasMinimas: Int = 1
 ) {
-    // Cada campo de clave recuerda si el usuario eligió verla (también al rotar la pantalla)
     var claveVisible by rememberSaveable { mutableStateOf(false) }
 
     OutlinedTextField(

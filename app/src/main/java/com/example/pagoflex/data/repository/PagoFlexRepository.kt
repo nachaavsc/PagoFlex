@@ -53,7 +53,6 @@ class PagoFlexRepository(
 
     val clientes: Flow<List<UsuarioEntity>> = usuarioDao.observarPorRol(RolUsuario.CLIENTE)
 
-    /** Todos los usuarios con su rol, para la pantalla de supervisión del ejecutivo. */
     fun usuarios(): Flow<List<UsuarioEntity>> = usuarioDao.observarTodos()
 
     fun compromisosDeUsuario(usuarioId: Int): Flow<List<CompromisoEntity>> =
@@ -139,10 +138,6 @@ class PagoFlexRepository(
             )
         }.usuarioId
 
-    /**
-     * El teléfono lo verifica ms-autenticacion contra ms-usuarios; la app ya no lee el perfil ni compara datos.
-     * Retorna false si el correo y el teléfono no coinciden; lanza ServidorNoDisponibleException si el servidor falla.
-     */
     suspend fun restablecerClave(correo: String, telefono: String, nuevaClave: String): Boolean {
         val correoNormalizado = normalizarCorreo(correo)
         val nuevoHash = Hash.sha256(nuevaClave)
@@ -180,10 +175,6 @@ class PagoFlexRepository(
     fun verificarClave(clave: String): Boolean =
         _usuarioActual.value?.clave == Hash.sha256(clave)
 
-    /**
-     * El servidor valida la clave actual. Retorna false si no es correcta (401);
-     * lanza ServidorNoDisponibleException si el servidor falla.
-     */
     suspend fun cambiarClave(claveActual: String, nuevaClave: String): Boolean {
         val usuario = _usuarioActual.value ?: return false
         val nuevoHash = Hash.sha256(nuevaClave)

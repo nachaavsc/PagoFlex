@@ -45,7 +45,6 @@ fun AppNavigation(
         if (usuario == null) {
             navController.volverAlLogin()
         } else if (!Permisos.puedeAcceder(usuario.rol, rutaActual)) {
-            // Ruta de otro rol: se vuelve al inicio en vez de mostrarla
             navController.entrarAlInicio()
         }
     }

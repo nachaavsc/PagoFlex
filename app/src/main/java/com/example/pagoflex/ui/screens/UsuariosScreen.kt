@@ -20,7 +20,6 @@ import com.example.pagoflex.ui.theme.*
 import com.example.pagoflex.viewmodel.UsuarioConRol
 import com.example.pagoflex.viewmodel.UsuariosViewModel
 
-/** Solo para el ejecutivo: revisa quiénes usan PagoFlex y con qué rol. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UsuariosScreen(

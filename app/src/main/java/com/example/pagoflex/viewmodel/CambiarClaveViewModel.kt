@@ -76,7 +76,6 @@ class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewMo
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Sin red o servidor caído: no es culpa de la clave ingresada
                 _uiState.update { it.copy(cargando = false, errorGeneral = ERROR_CONEXION) }
                 return@launch
             }
