@@ -155,4 +155,4 @@ com.example.pagoflex/
 ### Distribución y Firma (`release`)
 * **Archivo APK firmado:** `entrega_release/app-release.apk`
 * **Archivo App Bundle firmado:** `entrega_release/app-release.aab`
-* **Llave de firma (Keystore):** `entrega_release/pagoflex.jks`
+* **Llave de firma (Keystore):** se guarda fuera del repositorio por seguridad (no se sube a GitHub).
