@@ -139,14 +139,22 @@ class PagoFlexRepository(
             )
         }.usuarioId
 
+    /**
+     * El teléfono lo verifica ms-autenticacion contra ms-usuarios; la app ya no lee el perfil ni compara datos.
+     * Retorna false si el correo y el teléfono no coinciden; lanza ServidorNoDisponibleException si el servidor falla.
+     */
     suspend fun restablecerClave(correo: String, telefono: String, nuevaClave: String): Boolean {
         val correoNormalizado = normalizarCorreo(correo)
-        val respuesta = api.obtenerUsuarioPorCorreo(correoNormalizado)
-        val remoto = respuesta.body()
-        if (!respuesta.isSuccessful || remoto == null) return false
-        if (Validador.normalizarTelefono(remoto.telefono.orEmpty()) != Validador.normalizarTelefono(telefono)) return false
         val nuevoHash = Hash.sha256(nuevaClave)
-        llamar { api.cambiarClave(mapOf("correo" to correoNormalizado, "nuevaClave" to nuevoHash)) }
+        val respuesta = api.recuperarClave(
+            mapOf(
+                "correo" to correoNormalizado,
+                "telefono" to Validador.normalizarTelefono(telefono),
+                "nuevaClave" to nuevoHash
+            )
+        )
+        if (respuesta.code() == 400) return false
+        if (!respuesta.isSuccessful) throw ServidorNoDisponibleException()
         usuarioDao.obtenerPorCorreo(correoNormalizado)?.let { usuarioDao.actualizarClave(it.id, nuevoHash) }
         return true
     }
@@ -172,11 +180,22 @@ class PagoFlexRepository(
     fun verificarClave(clave: String): Boolean =
         _usuarioActual.value?.clave == Hash.sha256(clave)
 
+    /**
+     * El servidor valida la clave actual. Retorna false si no es correcta (401);
+     * lanza ServidorNoDisponibleException si el servidor falla.
+     */
     suspend fun cambiarClave(claveActual: String, nuevaClave: String): Boolean {
         val usuario = _usuarioActual.value ?: return false
-        if (!verificarClave(claveActual)) return false
         val nuevoHash = Hash.sha256(nuevaClave)
-        llamar { api.cambiarClave(mapOf("correo" to usuario.correo, "nuevaClave" to nuevoHash)) }
+        val respuesta = api.cambiarClave(
+            mapOf(
+                "correo" to usuario.correo,
+                "claveActual" to Hash.sha256(claveActual),
+                "nuevaClave" to nuevoHash
+            )
+        )
+        if (respuesta.code() == 401) return false
+        if (!respuesta.isSuccessful) throw ServidorNoDisponibleException()
         usuarioDao.actualizarClave(usuario.id, nuevoHash)
         _usuarioActual.value = usuario.copy(clave = nuevoHash)
         return true

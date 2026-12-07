@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.sp
 import com.example.pagoflex.ui.components.BannerConfirmacion
 import com.example.pagoflex.ui.components.BotonPrimario
 import com.example.pagoflex.ui.components.CampoTexto
+import com.example.pagoflex.ui.components.MensajeError
 import com.example.pagoflex.ui.components.PantallaFormulario
 import com.example.pagoflex.ui.theme.TextoGris
 import com.example.pagoflex.ui.util.rememberVibrador
@@ -57,6 +58,7 @@ fun CambiarClaveScreen(
             color = TextoGris,
             fontSize = 12.sp
         )
+        MensajeError(state.errorGeneral)
         BannerConfirmacion(
             mensaje = state.mensajeExito,
             onOcultar = {

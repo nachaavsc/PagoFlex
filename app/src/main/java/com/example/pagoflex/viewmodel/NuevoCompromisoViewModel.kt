@@ -54,9 +54,11 @@ class NuevoCompromisoViewModel(
 
     private fun validarOrganizacion(valor: String): String? =
         Validador.obligatorio(valor, "La organización es obligatoria")
+            ?: Validador.largo(valor, "La organización", minimo = 3, maximo = 60)
 
     private fun validarConcepto(valor: String): String? =
         Validador.obligatorio(valor, "El concepto es obligatorio")
+            ?: Validador.largo(valor, "El concepto", minimo = 3, maximo = 60)
 
     fun guardarCompromiso() {
         val state = _uiState.value

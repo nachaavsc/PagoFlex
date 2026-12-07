@@ -76,6 +76,7 @@ fun EditarPerfilScreen(
             valor = state.direccion,
             onValorChange = viewModel::onDireccionChange,
             etiqueta = "Dirección (opcional)",
+            error = state.direccionError,
             habilitado = formularioActivo
         )
         BannerConfirmacion(

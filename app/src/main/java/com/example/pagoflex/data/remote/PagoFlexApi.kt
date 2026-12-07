@@ -18,14 +18,16 @@ interface PagoFlexApi {
     @POST("api/auth/registro")
     suspend fun registro(@Body body: Map<String, String>): Response<LoginResponse>
 
+    // Body: correo, claveActual y nuevaClave (hashes). El servidor valida la clave actual.
     @PUT("api/auth/cambiar-clave")
     suspend fun cambiarClave(@Body body: Map<String, String>): Response<LoginResponse>
 
+    // Body: correo, telefono y nuevaClave. El servidor verifica el teléfono en ms-usuarios.
+    @POST("api/auth/recuperar-clave")
+    suspend fun recuperarClave(@Body body: Map<String, String>): Response<LoginResponse>
+
     @GET("api/usuarios")
     suspend fun listarUsuarios(): Response<List<UsuarioRemoto>>
-
-    @GET("api/usuarios/correo/{correo}")
-    suspend fun obtenerUsuarioPorCorreo(@Path("correo") correo: String): Response<UsuarioRemoto>
 
     @PUT("api/usuarios/{id}")
     suspend fun actualizarUsuario(@Path("id") id: Long, @Body usuario: UsuarioRemoto): Response<UsuarioRemoto>

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewModel() {
 
@@ -20,6 +21,7 @@ class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewMo
         _uiState.update {
             it.copy(
                 claveActual = valor,
+                errorGeneral = null,
                 claveActualError = Validador.revalidar(it.claveActualError) { validarClaveActual(valor) }
             )
         }
@@ -29,6 +31,7 @@ class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewMo
         _uiState.update {
             it.copy(
                 clave = valor,
+                errorGeneral = null,
                 claveError = Validador.revalidar(it.claveError) { validarNuevaClave(it.claveActual, valor) },
                 confirmarClaveError = Validador.revalidar(it.confirmarClaveError) {
                     Validador.confirmarClave(valor, it.confirmarClave)
@@ -41,6 +44,7 @@ class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewMo
         _uiState.update {
             it.copy(
                 confirmarClave = valor,
+                errorGeneral = null,
                 confirmarClaveError = Validador.revalidar(it.confirmarClaveError) {
                     Validador.confirmarClave(it.clave, valor)
                 }
@@ -67,12 +71,20 @@ class CambiarClaveViewModel(private val repository: PagoFlexRepository) : ViewMo
 
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true) }
-            val cambiada = runCatching { repository.cambiarClave(state.claveActual, state.clave) }.getOrDefault(false)
+            val cambiada = try {
+                repository.cambiarClave(state.claveActual, state.clave)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Sin red o servidor caído: no es culpa de la clave ingresada
+                _uiState.update { it.copy(cargando = false, errorGeneral = ERROR_CONEXION) }
+                return@launch
+            }
             _uiState.update {
                 if (cambiada) {
                     CambiarClaveUIState(mensajeExito = "Clave actualizada correctamente")
                 } else {
-                    it.copy(cargando = false, claveActualError = "La clave actual no es correcta")
+                    it.copy(cargando = false, claveActualError = "La clave actual no es correcta", errorGeneral = null)
                 }
             }
         }

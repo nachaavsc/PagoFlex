@@ -60,6 +60,7 @@ data class PerfilUIState(
     val telefono: String = "",
     val telefonoError: String? = null,
     val direccion: String = "",
+    val direccionError: String? = null,
     val cargando: Boolean = false,
     val mensajeExito: String? = null
 )
@@ -95,5 +96,6 @@ data class CambiarClaveUIState(
     val confirmarClave: String = "",
     val confirmarClaveError: String? = null,
     val cargando: Boolean = false,
-    val mensajeExito: String? = null
+    val mensajeExito: String? = null,
+    val errorGeneral: String? = null
 )

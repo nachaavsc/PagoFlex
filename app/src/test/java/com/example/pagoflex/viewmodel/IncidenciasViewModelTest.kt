@@ -75,6 +75,19 @@ class IncidenciasViewModelTest {
     }
 
     @Test
+    fun detalle_menorA10Caracteres_muestraError() = runTest(regla.dispatcher) {
+        usuarioActual.value = DatosPrueba.usuario(id = 1)
+        every { repository.incidenciasDeUsuario(1) } returns flowOf(emptyList())
+        val viewModel = crearViewModel()
+
+        viewModel.onDetalleChange("corto")
+        assertEquals("La descripción debe tener al menos 10 caracteres", viewModel.uiState.value.detalleError)
+
+        viewModel.onDetalleChange("1234567890")
+        assertEquals(null, viewModel.uiState.value.detalleError)
+    }
+
+    @Test
     fun cliente_puedeReportarPeroNoResolver() = runTest(regla.dispatcher) {
         every { repository.incidenciasDeUsuario(1) } returns flowOf(listOf(DatosPrueba.incidencia(id = 4, usuarioId = 1)))
         usuarioActual.value = DatosPrueba.usuario(id = 1)
