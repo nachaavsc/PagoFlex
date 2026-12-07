@@ -5,7 +5,6 @@ object Validador {
     private val regexCorreo = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     private val regexTelefono = Regex("^\\+?[0-9]{8,12}$")
     private val regexEspecial = Regex("[^A-Za-z0-9]")
-    // Letras (con tildes y ñ), espacios, apóstrofo y guion: "María José", "O'Higgins", "Pérez-Cotapos"
     private val regexNombre = Regex("^\\p{L}[\\p{L} '\\-]*$")
 
     const val MONTO_MAXIMO = 10_000_000L
@@ -18,14 +17,12 @@ object Validador {
         else -> null
     }
 
-    /** Largo mínimo y máximo de un texto ya ingresado, por ejemplo la organización o el concepto de un compromiso. */
     fun largo(valor: String, campo: String, minimo: Int, maximo: Int): String? = when {
         valor.trim().length < minimo -> "$campo debe tener al menos $minimo caracteres"
         valor.trim().length > maximo -> "$campo no puede superar $maximo caracteres"
         else -> null
     }
 
-    /** La dirección es opcional, pero si se escribe debe ser razonable. */
     fun direccion(valor: String): String? = when {
         valor.isBlank() -> null
         valor.trim().length < 5 -> "La dirección debe tener al menos 5 caracteres"

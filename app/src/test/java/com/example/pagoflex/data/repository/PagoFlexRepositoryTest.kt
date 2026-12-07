@@ -186,7 +186,6 @@ class PagoFlexRepositoryTest {
         assertTrue(repository.verificarClave("Clave#2024"))
         assertFalse(repository.verificarClave("otra"))
         coVerify { usuarioDao.guardar(usuario!!) }
-        // El perfil se pide con X-Usuario-Id del usuario que acaba de ingresar (si no, ms-usuarios responde 403)
         coVerify { api.obtenerUsuario(1L, 1L) }
         coVerify { api.listarCompromisosPorUsuario(1L) }
         coVerify { compromisoDao.marcarVencidos(any()) }

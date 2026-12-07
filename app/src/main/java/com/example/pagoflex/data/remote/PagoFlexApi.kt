@@ -9,7 +9,6 @@ interface PagoFlexApi {
     suspend fun login(@Body body: Map<String, String>): Response<LoginResponse>
 
     @GET("api/usuarios/{id}")
-    // Tras el login todavía no hay sesión guardada, así que el header se envía explícito
     suspend fun obtenerUsuario(
         @Path("id") id: Long,
         @Header("X-Usuario-Id") solicitanteId: Long
@@ -18,11 +17,9 @@ interface PagoFlexApi {
     @POST("api/auth/registro")
     suspend fun registro(@Body body: Map<String, String>): Response<LoginResponse>
 
-    // Body: correo, claveActual y nuevaClave (hashes). El servidor valida la clave actual.
     @PUT("api/auth/cambiar-clave")
     suspend fun cambiarClave(@Body body: Map<String, String>): Response<LoginResponse>
 
-    // Body: correo, telefono y nuevaClave. El servidor verifica el teléfono en ms-usuarios.
     @POST("api/auth/recuperar-clave")
     suspend fun recuperarClave(@Body body: Map<String, String>): Response<LoginResponse>
 

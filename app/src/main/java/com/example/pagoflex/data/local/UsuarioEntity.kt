@@ -9,7 +9,6 @@ object RolUsuario {
     const val AGENTE = "AGENTE"
     const val EJECUTIVO = "EJECUTIVO"
 
-    /** Agente y ejecutivo ven la cartera completa; el cliente solo sus propios datos. */
     fun esPersonal(rol: String?): Boolean = rol == AGENTE || rol == EJECUTIVO
 
     fun etiqueta(rol: String?): String = when (rol) {

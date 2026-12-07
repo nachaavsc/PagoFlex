@@ -31,17 +31,14 @@ class CompromisosViewModel(private val repository: PagoFlexRepository) : ViewMod
 
     private val rol = repository.usuarioActual.map { it?.rol }
 
-    /** Agente y ejecutivo ven los compromisos de todos los clientes. */
     val esPersonal: StateFlow<Boolean> = rol
         .map { RolUsuario.esPersonal(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Solo el agente asigna compromisos; el ejecutivo supervisa sin operar. */
     val puedeCrearCompromiso: StateFlow<Boolean> = rol
         .map { it == RolUsuario.AGENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Solo el cliente paga sus cuotas. */
     val puedePagar: StateFlow<Boolean> = rol
         .map { it == RolUsuario.CLIENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)

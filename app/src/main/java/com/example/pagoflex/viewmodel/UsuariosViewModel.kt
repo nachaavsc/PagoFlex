@@ -19,7 +19,6 @@ data class UsuarioConRol(
     val etiquetaRol: String
 )
 
-/** Pantalla de supervisión del ejecutivo: lista todos los usuarios con su rol. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class UsuariosViewModel(private val repository: PagoFlexRepository) : ViewModel() {
 

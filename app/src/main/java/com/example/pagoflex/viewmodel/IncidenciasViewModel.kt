@@ -37,17 +37,14 @@ class IncidenciasViewModel(private val repository: PagoFlexRepository) : ViewMod
 
     private val rol = repository.usuarioActual.map { it?.rol }
 
-    /** Agente y ejecutivo ven las incidencias de todos los clientes. */
     val esPersonal: StateFlow<Boolean> = rol
         .map { RolUsuario.esPersonal(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Solo el cliente reporta incidencias. */
     val puedeReportar: StateFlow<Boolean> = rol
         .map { it == RolUsuario.CLIENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    /** Solo el agente resuelve incidencias; el ejecutivo las revisa sin operar. */
     val puedeResolver: StateFlow<Boolean> = rol
         .map { it == RolUsuario.AGENTE }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)

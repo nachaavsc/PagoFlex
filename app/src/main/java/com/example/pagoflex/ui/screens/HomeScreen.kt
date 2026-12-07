@@ -294,7 +294,6 @@ private fun LazyListScope.inicioAgente(
     }
 }
 
-/** El ejecutivo supervisa: ve la cartera y los usuarios, pero no asigna ni resuelve casos. */
 private fun LazyListScope.inicioEjecutivo(
     uiState: HomeUiState,
     onNavegarCompromisos: () -> Unit,
